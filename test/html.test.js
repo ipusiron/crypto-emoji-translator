@@ -120,3 +120,38 @@ test('ファビコンがあり、404を出さない', () => {
   assert.doesNotMatch(svg, /<(script|image|foreignObject)/i);
   assert.ok(svg.length < 2000, `favicon が ${svg.length} バイト`);
 });
+
+test('保存を拒否したブラウザーでも一時設定を使い、再試行時に保存できる', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const ctx = { document: { addEventListener() {} } };
+  runInNewContext(main, ctx);
+  assert.equal(ctx.readSetting('cet.theme'), null);
+  assert.equal(ctx.writeSetting('cet.theme', 'dark'), false);
+  assert.equal(ctx.readSetting('cet.theme'), 'dark');
+  const saved = new Map();
+  ctx.localStorage = {
+    getItem: (k) => saved.get(k),
+    setItem: (k, v) => saved.set(k, v),
+  };
+  assert.equal(ctx.writeSetting('cet.theme', 'light'), true);
+  assert.equal(ctx.readSetting('cet.theme'), 'light');
+  assert.equal(saved.get('cet.theme'), 'light');
+});
+
+test('変換結果・共有URL・ヒントを同時に消して空のコピーを避ける', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const items = {
+    output: {value: 'old'},
+    'share-url': {value: 'old'},
+    'hint-note': {textContent: 'old'},
+  };
+  const ctx = { document: { addEventListener() {}, getElementById: id => items[id] } };
+  runInNewContext(main, ctx);
+  ctx.clearResults();
+  assert.equal(items.output.value, '');
+  assert.equal(items['share-url'].value, '');
+  assert.equal(items['hint-note'].textContent, '');
+  ctx.copyText(items.output.value);
+  assert.match(main, /'input', clearResults/);
+  assert.match(custom, /await navigator\.clipboard\.writeText/);
+});

@@ -33,7 +33,7 @@ const i18n = {
     'transform.output': '出力',
     'transform.copy': 'コピー',
     'transform.share': 'URL共有',
-    'transform.share_help': '現在の設定を含むURLを生成して共有できます',
+    'transform.share_help': '共有URLには設定や鍵、512文字未満の入力が含まれます。個人情報や秘密の内容は共有しないでください。',
     'transform.share_generate': '共有URL生成',
     'transform.share_placeholder': '共有URL生成ボタンを押すとURLが生成されます',
 
@@ -244,6 +244,7 @@ const i18n = {
     'custom.unassigned': '未割当の文字があります: {letter}',
     'custom.conflict': '絵文字が重複しています。',
     'custom.saved': '保存しました（localStorage）。',
+    'custom.unsaved': '保存できませんでした。このページを閉じるか再読み込みするまで使えます。必要ならJSONを書き出してください。',
     'custom.reset_done': 'リセットしました。',
     'custom.json_copied': 'JSON をコピーしました。',
     'custom.imported': 'インポートしました。',
@@ -283,7 +284,7 @@ const i18n = {
     'transform.output': 'Output',
     'transform.copy': 'Copy',
     'transform.share': 'Share URL',
-    'transform.share_help': 'Generate a URL with current settings to share',
+    'transform.share_help': 'The link includes settings, any key and inputs shorter than 512 characters. Never share private information.',
     'transform.share_generate': 'Generate Share URL',
     'transform.share_placeholder': 'Click Generate button to create URL',
 
@@ -494,6 +495,7 @@ const i18n = {
     'custom.unassigned': 'Some letters are unassigned: {letter}',
     'custom.conflict': 'The same emoji is used twice.',
     'custom.saved': 'Saved to localStorage.',
+    'custom.unsaved': 'Could not save. The map works until you reload or close this page. Export JSON to keep it.',
     'custom.reset_done': 'Reset.',
     'custom.json_copied': 'JSON copied.',
     'custom.imported': 'Imported.',
