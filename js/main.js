@@ -6,6 +6,29 @@
 // DOM要素取得のヘルパー関数
 const EL = id => document.getElementById(id);
 
+// 保存を拒否された場合も、このページを開いている間は変更を使う。
+const temporarySettings = new Map();
+function readSetting(key){
+  if(temporarySettings.has(key)) return temporarySettings.get(key);
+  try{ return localStorage.getItem(key); }catch{ return null; }
+}
+function writeSetting(key, value){
+  try{
+    localStorage.setItem(key, value);
+    temporarySettings.delete(key);
+    return true;
+  }catch{
+    temporarySettings.set(key, value);
+    return false;
+  }
+}
+
+function clearResults(){
+  EL('output').value = '';
+  EL('share-url').value = '';
+  EL('hint-note').textContent = '';
+}
+
 // グローバル状態管理オブジェクト
 const State = {
   emojiSets: {},                // 読み込んだ絵文字セット一覧（キー: id）
@@ -220,13 +243,14 @@ function mountModeOptions(){
   // Custom: localStorageから読み込み
   else if(mode==='custom'){
     container.innerHTML = `<div class="note" data-i18n="mode.custom_note">設定タブで作成した Custom Map を使用します（A–Z → 絵文字）。</div>`;
-    const saved = localStorage.getItem('cet.custommap');
+    const saved = readSetting('cet.custommap');
     if(saved){
       // 壊れた値が入っていても画面全体を止めない（custommap.js と同じ扱い）
       try{
-        State.mapping26 = JSON.parse(saved);
+        const map = JSON.parse(saved);
+        if(CustomMap.validate(map)) rebuildMappingFromSet();
+        else State.mapping26 = map;
       }catch(e){
-        console.warn('Custom Map の読み込みに失敗したので、プリセットを使います:', e);
         rebuildMappingFromSet();
       }
       renderVisualizerGrid();
@@ -284,6 +308,7 @@ function normalizeShift(value){
  * @param {string} okMessage
  */
 function copyText(text, okMessage){
+  if(!text) return;
   if(!navigator.clipboard){
     showToast(t('toast.copy_unavailable'));
     return;
@@ -598,8 +623,11 @@ function updateShareURL(){
     }
   }
 
-  const url = `${location.origin}${location.pathname}?${params.toString()}`;
-  EL('share-url').value = url;
+  // file: で開いた場合は端末内のパスを共有しない。
+  const base = location.protocol === 'file:'
+    ? 'https://ipusiron.github.io/crypto-emoji-translator/'
+    : location.origin + location.pathname;
+  EL('share-url').value = base + '?' + params.toString();
 }
 
 /* ============================================
@@ -1065,6 +1093,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   applyParams(); // URLパラメーターがあれば復元
 
   // 変換タブのイベント
+  EL('tab-transform').addEventListener('input', clearResults);
   EL('emoji-set').addEventListener('change', e=>{
     State.currentSetId = e.target.value;
     updatePreview();
@@ -1075,7 +1104,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   EL('btn-decode').addEventListener('click', decodeCurrent);
   EL('btn-clear').addEventListener('click', ()=>{
     EL('input').value='';
-    EL('output').value='';
+    clearResults();
   });
 
   // コピー機能（失敗したら失敗したと知らせる）
@@ -1097,21 +1126,21 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // テーマ設定
   EL('theme-default').addEventListener('change', ()=>{
     document.body.classList.remove('dark-mode', 'light-mode');
-    localStorage.setItem('cet.theme', 'default');
+    writeSetting('cet.theme', 'default');
   });
   EL('dark-mode').addEventListener('change', ()=>{
     document.body.classList.remove('light-mode');
     document.body.classList.add('dark-mode');
-    localStorage.setItem('cet.theme', 'dark');
+    writeSetting('cet.theme', 'dark');
   });
   EL('light-mode').addEventListener('change', ()=>{
     document.body.classList.remove('dark-mode');
     document.body.classList.add('light-mode');
-    localStorage.setItem('cet.theme', 'light');
+    writeSetting('cet.theme', 'light');
   });
 
   // 保存されたテーマを読み込み
-  const savedTheme = localStorage.getItem('cet.theme');
+  const savedTheme = readSetting('cet.theme');
   if(savedTheme === 'dark'){
     EL('dark-mode').checked = true;
     document.body.classList.add('dark-mode');
@@ -1123,17 +1152,17 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // 言語設定
   EL('lang-ja').addEventListener('change', ()=>{
     State.currentLang = 'ja';
-    localStorage.setItem('cet.lang', 'ja');
+    writeSetting('cet.lang', 'ja');
     applyTranslations();
   });
   EL('lang-en').addEventListener('change', ()=>{
     State.currentLang = 'en';
-    localStorage.setItem('cet.lang', 'en');
+    writeSetting('cet.lang', 'en');
     applyTranslations();
   });
 
   // 保存された言語を読み込み
-  const savedLang = localStorage.getItem('cet.lang');
+  const savedLang = readSetting('cet.lang');
   if(savedLang === 'en'){
     EL('lang-en').checked = true;
     State.currentLang = 'en';

@@ -32,11 +32,11 @@ const CustomMap = (()=>{
     EL('custom-import').addEventListener('click', importJSON);
 
     // load from localStorage if exists
-    const saved = localStorage.getItem('cet.custommap');
+    const saved = readSetting('cet.custommap');
     if(saved){
       try{
         const obj = JSON.parse(saved);
-        applyMap(obj);
+        if(!validate(obj)) applyMap(obj);
       }catch(e){}
     }
   }
@@ -95,9 +95,11 @@ const CustomMap = (()=>{
   }
 
   function validate(map){
+    if(!map || typeof map !== 'object' || Array.isArray(map)) return t('custom.json_invalid');
     const letters = Array.from({length:26}, (_,i)=>String.fromCharCode(65+i));
     for(const L of letters){
       if(!map[L]) return t('custom.unassigned', { letter: L });
+      if(typeof map[L] !== 'string') return t('custom.json_invalid');
     }
     // duplication check
     const vals = Object.values(map);
@@ -110,11 +112,15 @@ const CustomMap = (()=>{
     const map = collect();
     const err = validate(map);
     if(err){ showStatus(err, 'error'); return; }
-    localStorage.setItem('cet.custommap', JSON.stringify(map));
-    showStatus(t('custom.saved'), 'success');
-    // use immediately
+    useMap(map, 'custom.saved');
+  }
+
+  function useMap(map, message){
+    const saved = writeSetting('cet.custommap', JSON.stringify(map));
+    clearResults();
     State.mapping26 = map;
     renderVisualizerGrid();
+    showStatus(saved ? t(message) : t('custom.unsaved'), saved ? 'success' : 'error');
   }
 
   function reset(){
@@ -122,14 +128,18 @@ const CustomMap = (()=>{
     showStatus(t('custom.reset_done'), 'success');
   }
 
-  function exportJSON(){
+  async function exportJSON(){
     const map = collect();
     const err = validate(map);
     if(err){ showStatus(err, 'error'); return; }
     const text = JSON.stringify(map);
     EL('custom-json').value = text;
-    navigator.clipboard.writeText(text);
-    showStatus(t('custom.json_copied'), 'success');
+    try{
+      await navigator.clipboard.writeText(text);
+      showStatus(t('custom.json_copied'), 'success');
+    }catch{
+      showStatus(t('toast.copy_failed'), 'error');
+    }
   }
 
   function importJSON(){
@@ -139,9 +149,7 @@ const CustomMap = (()=>{
       const err = validate(obj);
       if(err){ showStatus(err, 'error'); return; }
       applyMap(obj);
-      localStorage.setItem('cet.custommap', JSON.stringify(obj));
-      State.mapping26 = obj; renderVisualizerGrid();
-      showStatus(t('custom.imported'), 'success');
+      useMap(obj, 'custom.imported');
     }catch(e){
       showStatus(t('custom.json_invalid'), 'error');
     }
@@ -154,5 +162,5 @@ const CustomMap = (()=>{
     });
   }
 
-  return { init, rebuildPool };
+  return { init, rebuildPool, validate };
 })();
